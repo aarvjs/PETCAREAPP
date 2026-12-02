@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/models/service_model.dart';
+import '../../../core/routes/app_routes.dart';
+import '../../../core/services/auth_service.dart';
+import '../../../core/services/shop_service.dart';
+import '../../clinic/book_appointment_screen.dart';
 
 class HealthcareService {
   final String id;
   final String title;
   final String description;
   final String price;
+  final double? numericPrice;
   final String image;
   final IconData icon;
 
@@ -15,6 +21,7 @@ class HealthcareService {
     required this.title,
     required this.description,
     required this.price,
+    this.numericPrice,
     required this.image,
     required this.icon,
   });
@@ -34,6 +41,7 @@ class HealthcareSection extends StatelessWidget {
       title: 'Vaccination',
       description: 'Protect your pet from common viral diseases.',
       price: 'From ₹499',
+      numericPrice: 499,
       image: AppAssets.onboardingVet,
       icon: Icons.vaccines_rounded,
     ),
@@ -42,6 +50,7 @@ class HealthcareSection extends StatelessWidget {
       title: 'General Checkup',
       description: 'Comprehensive health exam by certified vet.',
       price: 'From ₹799',
+      numericPrice: 799,
       image: AppAssets.heroSlider3,
       icon: Icons.health_and_safety_rounded,
     ),
@@ -50,6 +59,7 @@ class HealthcareSection extends StatelessWidget {
       title: 'Deworming Care',
       description: 'Essential parasite treatment & prevention.',
       price: 'From ₹299',
+      numericPrice: 299,
       image: AppAssets.catDog,
       icon: Icons.medication_rounded,
     ),
@@ -58,6 +68,7 @@ class HealthcareSection extends StatelessWidget {
       title: 'Grooming & Spa',
       description: 'Complete bath, haircut & nail trimming.',
       price: 'From ₹999',
+      numericPrice: 999,
       image: AppAssets.catDog,
       icon: Icons.content_cut_rounded,
     ),
@@ -66,10 +77,48 @@ class HealthcareSection extends StatelessWidget {
       title: 'Dental Care',
       description: 'Professional teeth cleaning & hygiene.',
       price: 'From ₹599',
+      numericPrice: 599,
       image: AppAssets.catCat,
       icon: Icons.clean_hands_rounded,
     ),
   ];
+
+  static IconData _getCategoryIcon(String categoryOrTitle) {
+    final text = categoryOrTitle.toLowerCase();
+    if (text.contains('consult')) return Icons.medical_information_rounded;
+    if (text.contains('vaccin') || text.contains('prevent')) return Icons.vaccines_rounded;
+    if (text.contains('deworm')) return Icons.medication_rounded;
+    if (text.contains('groom') || text.contains('spa')) return Icons.content_cut_rounded;
+    if (text.contains('dent')) return Icons.clean_hands_rounded;
+    if (text.contains('surg')) return Icons.healing_rounded;
+    if (text.contains('diagnos') || text.contains('lab')) return Icons.biotech_rounded;
+    return Icons.health_and_safety_rounded;
+  }
+
+  void _handleBookService(BuildContext context, {required String serviceTitle, double? servicePrice}) {
+    final user = AuthService.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in to book a veterinary appointment'),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.of(context).pushNamed(AppRoutes.login);
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BookAppointmentScreen(
+          preSelectedService: serviceTitle,
+          servicePrice: (servicePrice != null && servicePrice > 0) ? servicePrice : null,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -124,107 +173,154 @@ class HealthcareSection extends StatelessWidget {
 
         const SizedBox(height: 14),
 
-        // Services Horizontal Carousel
+        // Dynamic Services Horizontal Carousel (falls back cleanly to defaults if empty)
         SizedBox(
-          height: 155,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            scrollDirection: Axis.horizontal,
-            itemCount: services.length,
-            itemBuilder: (context, index) {
-              final service = services[index];
+          height: 158,
+          child: StreamBuilder<List<ServiceModel>>(
+            stream: ShopService.instance.streamServices(),
+            builder: (context, snapshot) {
+              final liveServices = snapshot.data ?? [];
+              final displayServices = liveServices.isNotEmpty
+                  ? liveServices
+                      .map(
+                        (s) => HealthcareService(
+                          id: s.id,
+                          title: s.name,
+                          description: s.description.isNotEmpty
+                              ? s.description
+                              : 'Professional veterinary care by certified clinic specialists.',
+                          price: s.formattedPrice,
+                          numericPrice: s.price > 0 ? s.price : null,
+                          image: s.image,
+                          icon: _getCategoryIcon('${s.category} ${s.name}'),
+                        ),
+                      )
+                      .toList()
+                  : services;
 
-              return Container(
-                width: 240,
-                margin: const EdgeInsets.symmetric(horizontal: 6),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: AppColors.outlineVariant.withValues(alpha: 0.35),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.mainText.withValues(alpha: 0.04),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.sageGreen.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            service.icon,
-                            size: 20,
-                            color: AppColors.sageGreen,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            service.title,
-                            style: const TextStyle(
-                              color: AppColors.mainText,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      service.description,
-                      style: const TextStyle(
-                        color: AppColors.secondaryText,
-                        fontSize: 12,
-                        height: 1.3,
+              return ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                scrollDirection: Axis.horizontal,
+                itemCount: displayServices.length,
+                itemBuilder: (context, index) {
+                  final service = displayServices[index];
+
+                  return Container(
+                    width: 240,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: AppColors.outlineVariant.withValues(alpha: 0.35),
+                        width: 1.2,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          service.price,
-                          style: const TextStyle(
-                            color: AppColors.sageGreen,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: AppColors.sageGreen,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            'Book Now',
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.mainText.withValues(alpha: 0.04),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                  ],
-                ),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(22),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () => _handleBookService(
+                          context,
+                          serviceTitle: service.title,
+                          servicePrice: service.numericPrice,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.sageGreen.withValues(alpha: 0.1),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      service.icon,
+                                      size: 20,
+                                      color: AppColors.sageGreen,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      service.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: AppColors.mainText,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                service.description,
+                                style: const TextStyle(
+                                  color: AppColors.secondaryText,
+                                  fontSize: 12,
+                                  height: 1.3,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    service.price,
+                                    style: const TextStyle(
+                                      color: AppColors.sageGreen,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  GestureDetector(
+                                    onTap: () => _handleBookService(
+                                      context,
+                                      serviceTitle: service.title,
+                                      servicePrice: service.numericPrice,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.sageGreen,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Text(
+                                        'Book Now',
+                                        style: TextStyle(
+                                          color: AppColors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               );
             },
           ),
